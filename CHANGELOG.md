@@ -18,8 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without git, what the installer should print, and what to do after moving the
   folder.
 
+### Fixed
+
+- `-Image` works with a comma or a semicolon in the path when the picture goes to
+  Google Lens. curl took what followed for one of its options and did not find
+  the file.
+
 ### Security
 
+- A snip is deleted as soon as it has been looked up. The last one stayed in
+  `%TEMP%` until the next, whatever was on the screen at the time.
 - The barcode library gets its name only after its hash has been checked. It was
   unpacked to its final place first, so a search in that moment could load a
   file nobody had verified. One that does not match is deleted, also when there

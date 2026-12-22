@@ -71,8 +71,8 @@ function Open-Result {
     }
 }
 
-function Get-ScreenSnip {
-    <# Returns the path of the snip, or $null if the user cancelled. #>
+function Save-ScreenSnip {
+    <# Returns $false if the user cancelled. #>
     param([Parameter(Mandatory)][string]$Destination)
 
     try { [Windows.Forms.Clipboard]::Clear() } catch { Write-Verbose 'Clipboard was busy.' }
@@ -84,11 +84,11 @@ function Get-ScreenSnip {
         Start-Sleep -Milliseconds 250
         try { $image = [Windows.Forms.Clipboard]::GetImage() } catch { Write-Verbose 'Clipboard was busy.' }
     }
-    if (-not $image) { return $null }
+    if (-not $image) { return $false }
 
     $image.Save($Destination, [Drawing.Imaging.ImageFormat]::Png)
     $image.Dispose()
-    $Destination
+    $true
 }
 
 function Read-Barcode {
@@ -184,35 +184,46 @@ function Search-WithLens {
     $false
 }
 
-$snip = if ($Image) { (Resolve-Path -LiteralPath $Image).Path }
-        else { Get-ScreenSnip -Destination (Join-Path $env:TEMP 'snipsearch.png') }
-if (-not $snip) { exit 1 }
+# Always a copy with a name of our own: curl takes a comma or a semicolon in a
+# path for one of its options, and the copy can go when the search is over.
+$snip = Join-Path $env:TEMP ('snipsearch-{0}{1}' -f [guid]::NewGuid(), $(
+        if ($Image) { [IO.Path]::GetExtension($Image) } else { '.png' }))
 
-if ($Mode -eq 'auto') {
-    $barcode = Read-Barcode -Path $snip
-    if ($barcode) {
-        if ($barcode -match $LinkPattern) {
-            Open-Result -Text $barcode
-        } else {
-            Set-Clipboard $barcode
-            [Windows.Forms.MessageBox]::Show($barcode, 'Barcode content') | Out-Null
-        }
-        exit 0
-    }
-}
-
-if ($Mode -ne 'lens') {
-    $ocr = Read-ImageText -Path $snip
-    $wordy = ((($ocr.Text -split ' ').Count -ge 2 -and $ocr.Text.Length -ge 4) -or $ocr.Text.Length -ge 8)
-    if ($wordy -and ($ocr.Coverage -ge $TextCoverage -or $Mode -eq 'text')) {
-        Set-Clipboard $ocr.Text
-        Open-Result -Text $ocr.Text
-        exit 0
-    }
-    if ($Mode -eq 'text') {
-        Write-Verbose 'No text found in the snip.'
+try {
+    if ($Image) {
+        Copy-Item -LiteralPath $Image -Destination $snip -ErrorAction Stop
+    } elseif (-not (Save-ScreenSnip -Destination $snip)) {
         exit 1
     }
-}
 
-if (Search-WithLens -Path $snip) { exit 0 } else { exit 1 }
+    if ($Mode -eq 'auto') {
+        $barcode = Read-Barcode -Path $snip
+        if ($barcode) {
+            if ($barcode -match $LinkPattern) {
+                Open-Result -Text $barcode
+            } else {
+                Set-Clipboard $barcode
+                [Windows.Forms.MessageBox]::Show($barcode, 'Barcode content') | Out-Null
+            }
+            exit 0
+        }
+    }
+
+    if ($Mode -ne 'lens') {
+        $ocr = Read-ImageText -Path $snip
+        $wordy = ((($ocr.Text -split ' ').Count -ge 2 -and $ocr.Text.Length -ge 4) -or $ocr.Text.Length -ge 8)
+        if ($wordy -and ($ocr.Coverage -ge $TextCoverage -or $Mode -eq 'text')) {
+            Set-Clipboard $ocr.Text
+            Open-Result -Text $ocr.Text
+            exit 0
+        }
+        if ($Mode -eq 'text') {
+            Write-Verbose 'No text found in the snip.'
+            exit 1
+        }
+    }
+
+    if (Search-WithLens -Path $snip) { exit 0 } else { exit 1 }
+} finally {
+    Remove-Item -LiteralPath $snip -ErrorAction SilentlyContinue
+}
