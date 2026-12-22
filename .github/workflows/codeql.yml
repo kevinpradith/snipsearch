@@ -1,0 +1,44 @@
+name: CodeQL
+
+# GitHub's default setup needs no file, but it leaves out pull requests from
+# forks, and those are the ones that should be looked at first.
+# CodeQL does not know PowerShell. PSScriptAnalyzer in ci.yml covers that.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Once a week as well, for the queries that were written after the last commit.
+  schedule:
+    - cron: '20 7 * * 1'
+
+permissions: {}
+
+jobs:
+  analyse:
+    name: Analyse ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Uploading the results is the point of the run.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: the workflows
+            language: actions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
