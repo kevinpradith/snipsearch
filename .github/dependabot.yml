@@ -1,9 +1,13 @@
 version: 2
 
+# Nothing younger than a week is offered. Most malicious releases are found and
+# taken down within days. A security update does not wait.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
