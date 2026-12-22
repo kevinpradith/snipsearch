@@ -17,8 +17,9 @@ it is not one within thirty.
 
 Worth knowing before you audit it:
 
-- **It reads the screen when you ask it to.** A snip is written to
-  `%TEMP%\snipsearch.png` and is overwritten by the next one.
+- **It reads the screen when you ask it to.** A snip is written to `%TEMP%` and
+  deleted as soon as it has been looked up. What Windows itself keeps of a snip,
+  in the clipboard for instance, follows the settings of Windows.
 - **The Lens path uploads that image to Google.** This is the only case where
   the image leaves the machine. Barcode decoding and OCR happen locally.
 - **The text path sends OCR text to Google as a search query**, and copies it to
