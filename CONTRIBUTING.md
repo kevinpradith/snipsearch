@@ -14,11 +14,14 @@ cd snipsearch
 powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1
 ```
 
-Install [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) once,
-since CI will run it against your pull request anyway:
+Install [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) and
+[Pester](https://pester.dev) once, since CI will run both against your pull
+request anyway. Windows brings an old Pester with another signature, which is
+what the last switch is for:
 
 ```powershell
 Install-Module PSScriptAnalyzer -Scope CurrentUser
+Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck
 ```
 
 ## Working on the routing
@@ -38,10 +41,19 @@ regresses: if the caption starts winning, the text coverage threshold is wrong.
 
 ```powershell
 Invoke-ScriptAnalyzer -Path . -Recurse
+Invoke-Pester -Path tests
 ```
 
-It must report nothing. Then route those three images and confirm each one
-still ends up where it should.
+The first must report nothing. The second draws a QR code, a paragraph and a
+photo with and without a caption, and checks where each one goes and that no copy
+stays behind. Everything that would open a window, upload a picture or touch the
+clipboard is replaced, so nothing happens on your screen. A fix comes with a test
+that fails without it.
+
+If you changed how text or codes are recognised, route three pictures of your own
+as well: the drawn ones are easier to read than real ones.
+
+`main` only takes pull requests, and both checks have to pass.
 
 ## Style
 

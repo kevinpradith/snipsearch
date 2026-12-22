@@ -55,3 +55,31 @@ jobs:
               exit 1
           }
           Write-Output 'No findings.'
+
+  test:
+    name: Test
+    runs-on: windows-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Windows brings a Pester of its own, signed by somebody else.
+      - name: Install Pester
+        shell: powershell
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Force -SkipPublisherCheck
+
+      - name: Run the tests
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 6.3.0
+          $settings = New-PesterConfiguration
+          $settings.Run.Path = 'tests'
+          $settings.Run.Exit = $true
+          $settings.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $settings
