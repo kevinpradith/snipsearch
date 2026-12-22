@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without git, what the installer should print, and what to do after moving the
   folder.
 
+### Security
+
+- The barcode library gets its name only after its hash has been checked. It was
+  unpacked to its final place first, so a search in that moment could load a
+  file nobody had verified. One that does not match is deleted, also when there
+  is no connection to replace it.
+
 ## [0.1.0] - 2026-09-04
 
 ### Added

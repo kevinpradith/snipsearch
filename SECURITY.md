@@ -24,7 +24,7 @@ Worth knowing before you audit it:
 - **The text path sends OCR text to Google as a search query**, and copies it to
   the clipboard.
 - **The installer downloads one assembly** from NuGet, [ZXing.NET](https://github.com/micjahn/ZXing.Net),
-  and refuses to keep it unless it matches a SHA-256 pinned in
+  and gives it the name the search loads only once it matches a SHA-256 pinned in
   `src/Install-BarcodeReader.ps1`. Nothing else is fetched at runtime.
 - **A decoded QR code is opened with `Start-Process`.** Only strings matching a
   URL scheme in the allowlist are opened; anything else is shown in a dialog and
