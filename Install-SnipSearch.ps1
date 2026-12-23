@@ -14,6 +14,11 @@
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1 -WhatIf
+
+    Only says what it would do.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([switch]$Uninstall)
@@ -32,8 +37,8 @@ $launcher = Join-Path $PSScriptRoot 'src\SnipSearch.vbs'
 if ($Uninstall) {
     foreach ($shortcut in $shortcuts) {
         $path = Join-Path $startMenu $shortcut.Name
-        if (Test-Path -LiteralPath $path) {
-            Remove-Item -LiteralPath $path
+        if ((Test-Path -LiteralPath $path) -and $PSCmdlet.ShouldProcess($path, 'Remove shortcut')) {
+            Remove-Item -LiteralPath $path -Confirm:$false
             "removed  $($shortcut.Name)"
         }
     }
@@ -61,6 +66,8 @@ foreach ($shortcut in $shortcuts) {
 }
 
 # Barcode reading is the one part Windows cannot do on its own.
+if (-not $PSCmdlet.ShouldProcess('ZXing.NET', 'Download unless it is there')) { return }
+$ConfirmPreference = 'None'   # Asked once is enough for all of its steps.
 try {
     $assembly = & (Join-Path $PSScriptRoot 'src\Install-BarcodeReader.ps1')
     "ready     $assembly"

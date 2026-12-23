@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A snip made within a minute of a cancelled one is looked up once. The cancelled
   search was still waiting for its picture and took the same one, so the result
   opened twice.
+- `Install-SnipSearch.ps1 -WhatIf` only says what it would do. It fetched the
+  barcode library all the same, or warned about it for no reason, and with
+  `-Uninstall` it reported shortcuts as removed that were still there.
 - `-Image` works with a comma or a semicolon in the path when the picture goes to
   Google Lens. curl took what followed for one of its options and did not find
   the file.
