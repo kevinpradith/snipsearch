@@ -84,6 +84,7 @@ Describe 'Invoke-SnipSearch' {
         $script:upload = @{}
         Mock Start-Process {}
         Mock Set-Clipboard {}
+        Mock Get-Clipboard { throw 'Every test that snips has to replace this.' }
         Mock Show-Message {}
         Mock curl.exe {
             $upload.Path = $args[[array]::IndexOf($args, '--form') + 1] -replace '^encoded_image=@'
@@ -195,6 +196,63 @@ Describe 'Invoke-SnipSearch' {
         Should -Invoke Show-Message -Times 1 -Exactly -ParameterFilter { $Text -like 'No text*' }
         Should -Invoke Start-Process -Times 0 -Exactly
         Should -Invoke curl.exe -Times 0 -Exactly
+    }
+}
+
+Describe 'Invoke-SnipSearch without a picture given' {
+    BeforeAll {
+        $script:search = Join-Path $PSScriptRoot '..\src\Invoke-SnipSearch.ps1'
+        function Show-Message { param($Text, $Title) throw "Every test has to replace this: $Title, $Text" }
+
+        Add-Type -AssemblyName System.Drawing
+        $bitmap = New-Object Drawing.Bitmap 400, 300
+        $file = New-Object IO.MemoryStream
+        $bitmap.Save($file, [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Dispose()
+        $script:capture = $file.ToArray()
+    }
+
+    BeforeEach {
+        # The mocks run inside the script, whose own $script: is not the one of
+        # this file. A name without it is looked up in both.
+        $script:seen = New-Object Collections.Generic.List[string]
+        Mock Set-Clipboard { $seen.Add('cleared') }
+        Mock Start-Process { $seen.Add($FilePath) }
+        Mock Show-Message { $seen.Add($Text) }
+
+        # Nobody waits here: every look at the clock finds it a second later.
+        $script:clock = @{ Now = [datetime]'2026-01-01' }
+        Mock Get-Date { ($clock.Now = $clock.Now.AddSeconds(1)) }
+        Mock Start-Sleep {}
+    }
+
+    It 'takes the picture that the snip overlay leaves, and not an older one' {
+        Mock Get-Clipboard { if ($clock.Now.Second -gt 5) { New-Object Drawing.Bitmap (New-Object IO.MemoryStream (, $capture)) } }
+        & $script:search -Mode text
+        $script:seen | Should -Be 'cleared', 'explorer.exe', 'No text found in the snip.'
+    }
+
+    It 'leaves the snip to a newer search' {
+        # The inner search really sleeps, since a mock does not call itself.
+        Mock Start-Sleep {
+            # What nobody holds on to is gone by the time the next one comes.
+            [GC]::Collect()
+            [GC]::WaitForPendingFinalizers()
+            & $search -Mode text
+        }
+        Mock Get-Clipboard { New-Object Drawing.Bitmap (New-Object IO.MemoryStream (, $capture)) }
+        & $script:search -Mode text
+        $LASTEXITCODE | Should -Be 1
+        $script:seen | Should -Be 'cleared', 'explorer.exe', 'cleared', 'explorer.exe', 'No text found in the snip.'
+    }
+
+    It 'ends without a word when no picture comes' {
+        Mock Get-Clipboard {}
+        & $script:search -Mode text
+        $LASTEXITCODE | Should -Be 1
+        $script:seen | Should -Be 'cleared', 'explorer.exe'
+        ($script:clock.Now - [datetime]'2026-01-01').TotalSeconds | Should -BeGreaterThan 60 -Because 'that is how long it waits'
+        ($script:clock.Now - [datetime]'2026-01-01').TotalSeconds | Should -BeLessThan 70
     }
 }
 
