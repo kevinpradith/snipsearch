@@ -235,6 +235,7 @@ try {
 
     if ($Mode -ne 'lens') {
         $ocr = Read-ImageText -Path $snip
+        Write-Verbose ('Text covers {0:P1} of the snip.' -f $ocr.Coverage)
         # One short word is no reason to take a picture for text, unless text is
         # what was asked for.
         $wordy = ((($ocr.Text -split ' ').Count -ge 2 -and $ocr.Text.Length -ge 4) -or $ocr.Text.Length -ge 8)

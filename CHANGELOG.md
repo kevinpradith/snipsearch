@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The script refuses to run under PowerShell 7 with an explanation, rather than
   failing inside the text recognition step.
+- `-Verbose` says how much of a snip is text, which is the number to know before
+  changing the threshold.
 
 ### Changed
 
