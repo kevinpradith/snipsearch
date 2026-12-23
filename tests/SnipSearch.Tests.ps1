@@ -16,16 +16,37 @@ Describe 'Invoke-SnipSearch' {
         # alias called curl. A function goes before both.
         function curl.exe { throw 'Every test has to replace this.' }
 
-        Add-Type -AssemblyName System.Drawing
+        # The script brings its own, and a mock goes before that as well.
+        function Show-Message { param($Text, $Title) throw "Every test has to replace this: $Title, $Text" }
+
+        Add-Type -AssemblyName System.Drawing, System.Windows.Forms
         Add-Type -Path (& (Join-Path $PSScriptRoot '..\src\Install-BarcodeReader.ps1'))
 
-        $script:code = Join-Path $TestDrive 'code.png'
-        $writer = New-Object ZXing.BarcodeWriter
-        $writer.Format = 'QR_CODE'
-        $writer.Options.Width = $writer.Options.Height = 300
-        $bitmap = $writer.Write('https://example.com/from-a-code')
-        $bitmap.Save($script:code)
-        $bitmap.Dispose()
+        function Save-Code([string]$Payload) {
+            $path = Join-Path $TestDrive "$([guid]::NewGuid()).png"
+            $writer = New-Object ZXing.BarcodeWriter
+            $writer.Format = 'QR_CODE'
+            $writer.Options.Width = $writer.Options.Height = 300
+            $bitmap = $writer.Write($Payload)
+            $bitmap.Save($path)
+            $bitmap.Dispose()
+            $path
+        }
+
+        # One line as a page shows it, with hardly anything around it.
+        function Save-Line([string]$Words) {
+            $path = Join-Path $TestDrive "$([guid]::NewGuid()).png"
+            $font = New-Object Drawing.Font 'Segoe UI', 16, 'Regular', 'Pixel'
+            $size = [Windows.Forms.TextRenderer]::MeasureText($Words, $font)
+            $bitmap = New-Object Drawing.Bitmap ($size.Width + 8), ($size.Height + 4)
+            $canvas = [Drawing.Graphics]::FromImage($bitmap)
+            $canvas.Clear('White')
+            $canvas.DrawString($Words, $font, [Drawing.Brushes]::Black, 4, 2)
+            $canvas.Dispose()
+            $bitmap.Save($path)
+            $bitmap.Dispose()
+            $path
+        }
 
         $script:text = Join-Path $TestDrive 'text.png'
         $bitmap = New-Object Drawing.Bitmap 800, 300
@@ -63,6 +84,7 @@ Describe 'Invoke-SnipSearch' {
         $script:upload = @{}
         Mock Start-Process {}
         Mock Set-Clipboard {}
+        Mock Show-Message {}
         Mock curl.exe {
             $upload.Path = $args[[array]::IndexOf($args, '--form') + 1] -replace '^encoded_image=@'
             $upload.WasThere = Test-Path -LiteralPath $upload.Path
@@ -77,9 +99,20 @@ Describe 'Invoke-SnipSearch' {
     }
 
     It 'opens the link in a QR code' {
-        & $script:search -Image $script:code
+        & $script:search -Image (Save-Code 'https://example.com/from-a-code')
         $LASTEXITCODE | Should -Be 0
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'https://example.com/from-a-code' }
+        Should -Invoke curl.exe -Times 0 -Exactly
+    }
+
+    It 'shows what else a QR code says and opens nothing: <_>' -ForEach @(
+        'C:\Windows\System32\calc.exe', 'file://server/share/tool.exe', 'ms-settings:privacy', 'only words'
+    ) {
+        & $script:search -Image (Save-Code $_)
+        $LASTEXITCODE | Should -Be 0
+        Should -Invoke Show-Message -Times 1 -Exactly -ParameterFilter { $Text -eq $_ }
+        Should -Invoke Set-Clipboard -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 0 -Exactly
         Should -Invoke curl.exe -Times 0 -Exactly
     }
 
@@ -93,6 +126,27 @@ Describe 'Invoke-SnipSearch' {
         Should -Invoke curl.exe -Times 0 -Exactly
     }
 
+    It 'reads a snip of a single line' {
+        $line = Save-Line 'The quick brown fox jumps over the lazy dog'
+        & $script:search -Image $line
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
+            $FilePath -eq 'https://www.google.com/search?q=The%20quick%20brown%20fox%20jumps%20over%20the%20lazy%20dog'
+        }
+        Should -Invoke curl.exe -Times 0 -Exactly
+
+        & $script:search -Image $line -TextCoverage 0.9
+        Should -Invoke curl.exe -Times 1 -Exactly -Because 'letters do not fill nine tenths of a line'
+    }
+
+    It 'takes a single short word for text only when told to' {
+        $word = Save-Line 'laptop'
+        & $script:search -Image $word
+        Should -Invoke curl.exe -Times 1 -Exactly
+        & $script:search -Image $word -Mode text
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'https://www.google.com/search?q=laptop' }
+        Should -Invoke curl.exe -Times 1 -Exactly
+    }
+
     It 'sends a picture to Lens under a name curl can read' {
         & $script:search -Image $script:photo
         $LASTEXITCODE | Should -Be 0
@@ -100,6 +154,14 @@ Describe 'Invoke-SnipSearch' {
         $script:upload.Path | Should -Not -Match '[,;]'
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'https://lens.example/result' }
         $script:photo | Should -Exist -Because 'only the copy may go'
+    }
+
+    It 'says so when Lens cannot be reached' {
+        Mock curl.exe {}
+        & $script:search -Image $script:photo
+        $LASTEXITCODE | Should -Be 1
+        Should -Invoke Show-Message -Times 1 -Exactly -ParameterFilter { $Text -like '*could not be uploaded*' }
+        Should -Invoke Start-Process -Times 0 -Exactly
     }
 
     It 'does not take the caption of a photo for its subject' {
@@ -127,9 +189,10 @@ Describe 'Invoke-SnipSearch' {
         Should -Invoke Set-Clipboard -Times 0 -Exactly
     }
 
-    It 'leaves nothing behind when there is no text to find' {
+    It 'says so when there is no text to find' {
         & $script:search -Image $script:photo -Mode text
         $LASTEXITCODE | Should -Be 1
+        Should -Invoke Show-Message -Times 1 -Exactly -ParameterFilter { $Text -like 'No text*' }
         Should -Invoke Start-Process -Times 0 -Exactly
         Should -Invoke curl.exe -Times 0 -Exactly
     }

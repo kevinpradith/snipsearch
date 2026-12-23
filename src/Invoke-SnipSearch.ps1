@@ -58,6 +58,13 @@ Add-Type -AssemblyName System.Windows.Forms
 # Links we should follow rather than search for, from a QR code or from OCR.
 $LinkPattern = '^\s*((https?|ftp)://|www\.)\S+\s*$|^\s*(mailto|tel|bitcoin|upi):\S+\s*$'
 
+function Show-Message {
+    <# Behind a hotkey there is no console, so this is the way to say something. #>
+    param([Parameter(Mandatory)][string]$Text, [string]$Title = 'SnipSearch')
+
+    [Windows.Forms.MessageBox]::Show($Text, $Title) | Out-Null
+}
+
 function Open-Result {
     param([Parameter(Mandatory)][string]$Text)
 
@@ -145,7 +152,15 @@ function Read-ImageText {
         $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($Path)) ([Windows.Storage.StorageFile])
         $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
         $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-        $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+
+        # Windows finds nothing in a picture less than 40 pixels wide or high,
+        # and a snip of one line of text is lower than that.
+        $times = [Math]::Ceiling(40 / [Math]::Min($decoder.PixelWidth, $decoder.PixelHeight))
+        $size = New-Object Windows.Graphics.Imaging.BitmapTransform
+        $size.ScaledWidth = $decoder.PixelWidth * $times
+        $size.ScaledHeight = $decoder.PixelHeight * $times
+        $size.InterpolationMode = 'Fant'
+        $bitmap = Await ($decoder.GetSoftwareBitmapAsync('Bgra8', 'Premultiplied', $size, 'RespectExifOrientation', 'DoNotColorManage')) ([Windows.Graphics.Imaging.SoftwareBitmap])
 
         $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
         if (-not $engine) { return $result }
@@ -158,7 +173,7 @@ function Read-ImageText {
             }
         }
         $result.Text = ($ocr.Text -replace '\s+', ' ').Trim()
-        $result.Coverage = $inked / ($decoder.PixelWidth * $decoder.PixelHeight)
+        $result.Coverage = $inked / ($bitmap.PixelWidth * $bitmap.PixelHeight)
     } catch {
         Write-Verbose "OCR did not run: $_"
     }
@@ -179,8 +194,7 @@ function Search-WithLens {
     }
 
     # Nothing opened, so say so rather than failing silently behind a hotkey.
-    [Windows.Forms.MessageBox]::Show(
-        'The snip could not be uploaded to Google Lens.', 'SnipSearch') | Out-Null
+    Show-Message 'The snip could not be uploaded to Google Lens.'
     $false
 }
 
@@ -203,7 +217,7 @@ try {
                 Open-Result -Text $barcode
             } else {
                 Set-Clipboard $barcode
-                [Windows.Forms.MessageBox]::Show($barcode, 'Barcode content') | Out-Null
+                Show-Message $barcode -Title 'Barcode content'
             }
             exit 0
         }
@@ -211,14 +225,17 @@ try {
 
     if ($Mode -ne 'lens') {
         $ocr = Read-ImageText -Path $snip
+        # One short word is no reason to take a picture for text, unless text is
+        # what was asked for.
         $wordy = ((($ocr.Text -split ' ').Count -ge 2 -and $ocr.Text.Length -ge 4) -or $ocr.Text.Length -ge 8)
-        if ($wordy -and ($ocr.Coverage -ge $TextCoverage -or $Mode -eq 'text')) {
+        $isText = if ($Mode -eq 'text') { [bool]$ocr.Text } else { $wordy -and $ocr.Coverage -ge $TextCoverage }
+        if ($isText) {
             Set-Clipboard $ocr.Text
             Open-Result -Text $ocr.Text
             exit 0
         }
         if ($Mode -eq 'text') {
-            Write-Verbose 'No text found in the snip.'
+            Show-Message 'No text found in the snip.'
             exit 1
         }
     }
