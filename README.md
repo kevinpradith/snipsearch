@@ -2,58 +2,50 @@
 
 [![CI](https://github.com/kevinpradith/snipsearch/actions/workflows/ci.yml/badge.svg)](https://github.com/kevinpradith/snipsearch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2011-0078d4.svg)](#requirements)
-[![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391fe.svg)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011-0078d4.svg)](#what-it-runs-on)
+[![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391fe.svg)](#what-it-runs-on)
 
 **Circle to Search for the Windows 11 machines Microsoft left out.**
 
-Windows already has this feature. It is called Click to Do, and it needs a
-Copilot+ PC with a 40+ TOPS NPU, which rules out most machines sold before 2024.
-SnipSearch is the same gesture built out of parts Windows has shipped for years.
-
-Press a hotkey, drag a box around anything on screen, and the snip goes where it
-should:
+Press a key, drag a box around anything on the screen, and what is in it gets
+looked up. Windows calls this Click to Do and offers it only on Copilot+ PCs and
+eligible Cloud PCs. SnipSearch is built from parts that ship with Windows 11.
 
 | In the snip | What happens |
 | --- | --- |
-| QR code or barcode | its link opens |
-| mostly text | Google search for that text, or the URL opens if it is one |
-| anything else | Google Lens visual search |
+| a QR code or barcode | its link opens; anything else it says is shown and copied |
+| mostly text | the text is copied and searched for, or opened if it is a link |
+| anything else | Google Lens looks for the picture |
 
-## Why it is not just "screenshot, then upload"
+## How it decides
 
-Sending every snip to a reverse image search is the obvious version, and it is
-wrong most of the time. Snip a paragraph and Google Lens answers *your image
-didn't match any results*, because you did not want a lookalike image, you
-wanted the words.
-
-So SnipSearch looks at the snip first, locally, and only uploads when uploading
-is actually the right answer.
+Whoever snips a paragraph wants its words, not pictures that look like it. So
+SnipSearch looks at the snip on your machine first and uploads it only when it
+is a picture.
 
 ```mermaid
 flowchart TD
     A["Ctrl+Alt+L"] --> B["Windows snip overlay"]
     B --> C{"QR code or barcode?"}
-    C -- yes --> D["Open the link"]
+    C -- yes --> D["Open its link"]
     C -- no --> E{"Text covering 5% or more<br/>of the snip?"}
     E -- yes --> F["Google search for the text"]
     E -- no --> G["Google Lens visual search"]
 ```
 
 That 5% is the whole trick. A screenshot of a sentence is roughly 20% text by
-area; a photo with a caption in the corner is under 1%. Anything below the
-threshold is treated as a picture that happens to have words on it, so a photo
-of a camera does not turn into a search for the word printed on its body.
+area; a photo with a caption in the corner is under 1%. Below the threshold a
+snip counts as a picture that happens to have words on it, so a photo of a camera
+does not turn into a search for the word printed on its body. One short word on
+its own counts as a picture too.
 
 ## Install
 
-You need Windows 11. Everything the tool runs on already ships with it, so
-there is nothing to build and no runtime to install first.
+You need Windows 11. There is nothing to build and nothing to install first.
 
 ### 1. Get the files
 
-Somewhere you intend to leave them. The hotkeys point at this folder by its
-full path, so moving it later breaks them until you run the installer again.
+Put them where they can stay, because the hotkeys point at this folder.
 
 With git:
 
@@ -62,15 +54,9 @@ git clone https://github.com/kevinpradith/snipsearch.git
 cd snipsearch
 ```
 
-Without git: download the
-[latest release](https://github.com/kevinpradith/snipsearch/releases/latest) as
-a ZIP, extract it, and unblock the files, because Windows marks anything that
-came from the internet and refuses to run it otherwise:
-
-```powershell
-cd path\to\snipsearch
-Get-ChildItem -Recurse | Unblock-File
-```
+Without git, download the
+[ZIP of the current version](https://github.com/kevinpradith/snipsearch/archive/refs/heads/main.zip),
+extract it, and open PowerShell in the extracted folder.
 
 ### 2. Run the installer
 
@@ -78,159 +64,136 @@ Get-ChildItem -Recurse | Unblock-File
 powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1
 ```
 
-`-ExecutionPolicy Bypass` is there because Windows blocks unsigned scripts by
-default. It applies to this one command only and changes nothing on the
-machine.
+`-ExecutionPolicy Bypass` is there because Windows runs no script files unless
+told to. It holds for this one command and changes nothing on the machine. Add
+`-WhatIf` to see first what the installer would do.
 
-It should print four lines:
+It prints four lines:
 
-```
+```text
 CTRL+ALT+L  SnipSearch.lnk
 CTRL+ALT+K  SnipSearch (image).lnk
 CTRL+ALT+T  SnipSearch (text).lnk
-ready       C:\Users\you\AppData\Local\SnipSearch\zxing.dll
+ready     C:\Users\you\AppData\Local\SnipSearch\zxing.dll
 ```
 
-The first three are the hotkeys. The fourth is the barcode library. A warning
-instead of that last line means only barcode reading is unavailable; the rest
-works.
+The first three are the hotkeys, the last one is the library that reads
+barcodes. A warning in its place means that the library could not be fetched:
+barcodes are not read then, everything else works.
 
 ### 3. Use it
 
-Press `Ctrl+Alt+L`. The Windows snip overlay dims the screen; drag a box around
-whatever you want to look up, and a browser tab opens with the answer.
+Press `Ctrl+Alt+L`. The screen dims; drag a box around what you want to look up.
 
-| Key | Mode |
+| Key | What it does |
 | --- | --- |
-| `Ctrl+Alt+L` | route by content |
-| `Ctrl+Alt+K` | force Google Lens, for a picture that has text on it |
-| `Ctrl+Alt+T` | force the text lookup, and copy the text to the clipboard |
+| `Ctrl+Alt+L` | decides by what is in the snip |
+| `Ctrl+Alt+K` | always Google Lens, for a picture that has text on it |
+| `Ctrl+Alt+T` | always the text, even a single word |
 
-If nothing happens, see [the hotkey does nothing](#the-hotkey-does-nothing).
+For other keys, change the table at the top of `Install-SnipSearch.ps1` and run it
+again.
 
-Windows reserves the `Ctrl+Alt` prefix for shortcut hotkeys, so only the final
-key can be changed, in each shortcut's properties or in the table at the top of
-`Install-SnipSearch.ps1`.
+A touchpad can press the key for you: Settings → Bluetooth & devices → Touchpad →
+Advanced gestures → Configure three-finger gestures → Tap → Custom shortcut, then
+record `Ctrl+Alt+L`.
 
-### Updating and removing
+### Update
 
-```powershell
-git pull
-powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1
-```
+Get the new files into the same folder, with `git pull` or with the ZIP, and run
+the installer again. It is always safe to run again: it puts the shortcuts back
+the way it makes them.
 
-Re-running the installer is always safe; it overwrites the shortcuts in place.
-Run it after moving the folder, too.
-
-To remove the hotkeys:
+### Remove
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File Install-SnipSearch.ps1 -Uninstall
 ```
 
-That leaves the folder and the downloaded library alone. Delete the folder and
-`%LOCALAPPDATA%\SnipSearch` to remove every trace.
+That removes the hotkeys. Delete the folder and `%LOCALAPPDATA%\SnipSearch`, where
+the barcode library lies, to remove every trace.
 
-### Triggering it from the touchpad
-
-Settings → Bluetooth & devices → Touchpad → Advanced gestures → Three-finger
-gestures → Taps → Custom shortcut, then record `Ctrl+Alt+L`. Windows exposes
-taps only; there is no press-and-hold gesture to bind, which is the one part of
-the phone gesture that cannot be reproduced.
-
-## Requirements
-
-Windows 11, and nothing you have to install. It runs on the Windows PowerShell
-5.1 that ships with Windows, not PowerShell 7, because text recognition goes
-through WinRT, which only .NET Framework can load. The shortcuts call the right
-one for you.
+## What it runs on
 
 | Job | What does it |
 | --- | --- |
 | Capture | the Windows snip overlay (`ms-screenclip:`) |
-| Text recognition | `Windows.Media.Ocr`, on device |
+| Text recognition | `Windows.Media.Ocr`, on the machine |
 | Upload | the `curl.exe` that ships with Windows |
 | Running without a console flash | `wscript.exe` |
 
-The single gap is barcodes, for which Windows has no API at all. The installer
-fetches [ZXing.NET](https://github.com/micjahn/ZXing.Net) from NuGet, verifies it
-against a SHA-256 pinned in `src/Install-BarcodeReader.ps1`, and stores it under
-`%LOCALAPPDATA%\SnipSearch`. If that download fails, barcode reading is skipped
-and everything else still works.
+The script that ties them together needs Windows PowerShell 5.1, which comes with
+Windows 11. PowerShell 7 cannot call the text recognition of Windows on its own.
+The hotkeys start the right one.
+
+The one part from elsewhere is the barcode reader,
+[ZXing.NET](https://github.com/micjahn/ZXing.Net). The installer fetches it from
+NuGet and keeps it only if it matches the SHA-256 written down in
+`src/Install-BarcodeReader.ps1`.
 
 ## Privacy
 
-Barcode decoding and text recognition happen on the machine. The snip leaves it
-only on the Lens path, which uploads the image to Google, and on the text path,
-which sends the recognized text as an ordinary search query. See
-[SECURITY.md](SECURITY.md) for the full list of what it touches.
+Barcodes and text are read on your machine. Two things leave it: a snip that goes
+to Google Lens is uploaded, and text goes to Google as a search, its first 300
+characters at most.
+
+Windows does not say when a snip is cancelled. SnipSearch then goes on waiting for
+up to a minute, and takes a picture that you copy elsewhere in that time for the
+snip.
+
+[SECURITY.md](SECURITY.md) lists everything it touches.
 
 ## Troubleshooting
 
 ### The hotkey does nothing
 
-Windows registers shortcut hotkeys when Explorer starts, and a shortcut that
-replaced an older one can be left unregistered. Restart Explorer:
+If the folder has moved, run the installer again from its new place.
+
+Otherwise restart Explorer, since a new hotkey is not always picked up before
+that. This closes its open windows:
 
 ```powershell
 Stop-Process -Name explorer -Force
 ```
 
-If it still does nothing, another program may already own `Ctrl+Alt+L`. Change
-the key in the shortcut's properties, under Start menu → All apps → SnipSearch,
-right click → More → Open file location, then right click the shortcut →
-Properties → Shortcut key.
-
-### It stopped working after I moved the folder
-
-The shortcuts hold the full path to the launcher. Run `Install-SnipSearch.ps1`
-again from the new location.
+If the key still does nothing, another program may own it. Pick
+[another one](#3-use-it).
 
 ### "running scripts is disabled on this system"
 
-You ran the script without `-ExecutionPolicy Bypass`. Use the full command in
-[Install](#2-run-the-installer). If you downloaded a ZIP rather than cloning,
-run `Get-ChildItem -Recurse | Unblock-File` in the folder first.
+The command ran without `-ExecutionPolicy Bypass`; use the whole line from
+[Install](#2-run-the-installer). If the message stays, a Group Policy decides
+about scripts on this machine, and a command cannot change that.
 
-### A photo keeps turning into a text search, or the other way around
+### A photo turns into a text search, or text into a picture
 
-Move the threshold and see which way it needs to go:
-
-```powershell
-.\src\Invoke-SnipSearch.ps1 -Image .\sample.png -TextCoverage 0.10 -Verbose
-```
-
-### Barcodes are never detected
-
-Re-run the installer; it reports the assembly path when the download succeeded.
-`-Verbose` on the script says when the step was skipped.
-
-## Layout
-
-```
-Install-SnipSearch.ps1         registers or removes the hotkeys
-src/Invoke-SnipSearch.ps1      capture and routing
-src/Install-BarcodeReader.ps1  fetches and verifies ZXing.NET
-src/SnipSearch.vbs             runs the script without a console window
-```
-
-## Development
-
-Route a file instead of the screen, which is much faster than taking a
-screenshot for every change:
+Save a picture of the case and see how much of it counts as text:
 
 ```powershell
-.\src\Invoke-SnipSearch.ps1 -Image .\sample.png -Mode auto -Verbose
+powershell -NoProfile -ExecutionPolicy Bypass -File src\Invoke-SnipSearch.ps1 -Image sample.png -Verbose
 ```
 
-Lint before committing, which is what CI does:
+Then change `$TextCoverage = 0.05` near the top of `src\Invoke-SnipSearch.ps1`. The
+hotkeys use the new number from the next snip on.
 
-```powershell
-Invoke-ScriptAnalyzer -Path . -Recurse
-```
+### Text always goes to Google Lens
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest, and [CHANGELOG.md](CHANGELOG.md)
-for what has changed.
+Windows reads text only in the languages of your profile that it has text
+recognition for. Add one of those, such as English, under Settings → Time &
+language → Language & region.
+
+### Barcodes are never read
+
+Run the installer again. Its last line says whether the library is there.
+
+## Contributing
+
+Questions, bugs and ideas go to the
+[issues](https://github.com/kevinpradith/snipsearch/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to work on SnipSearch, and
+[CHANGELOG.md](CHANGELOG.md) what has changed.
+
+SnipSearch is made and looked after by [Kevin Praditiansyah](https://kevinpradith.cv).
 
 ## License
 

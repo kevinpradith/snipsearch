@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Windows gives a Start Menu shortcut a global hotkey, so the install is
-    three shortcuts pointing at src\SnipSearch.vbs. Windows reserves the
-    Ctrl+Alt prefix for these, which is why the keys are what they are.
+    three shortcuts pointing at src\SnipSearch.vbs. For other keys, change the
+    table below and run it again.
 
     Re-running the install is safe: it overwrites the shortcuts in place.
 
@@ -65,7 +65,7 @@ foreach ($shortcut in $shortcuts) {
     "{0}  {1}" -f $shortcut.Key, $shortcut.Name
 }
 
-# Barcode reading is the one part Windows cannot do on its own.
+# The barcode reader is the one part that does not come with Windows.
 if (-not $PSCmdlet.ShouldProcess('ZXing.NET', 'Download unless it is there')) { return }
 $ConfirmPreference = 'None'   # Asked once is enough for all of its steps.
 try {

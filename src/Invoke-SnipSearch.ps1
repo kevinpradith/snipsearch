@@ -110,8 +110,9 @@ function Save-ScreenSnip {
 
 function Read-Barcode {
     <# Returns the payload of a QR code or barcode in the image, else $null.
-       Windows has no barcode API, so this needs the ZXing.NET assembly the
-       installer fetches; without it the step is skipped rather than failing. #>
+       What Windows has for barcodes reads from cameras and scanners, so this
+       needs the ZXing.NET assembly the installer fetches; without it the step
+       is skipped rather than failing. #>
     param([Parameter(Mandatory)][string]$Path)
 
     $assembly = Join-Path $env:LOCALAPPDATA 'SnipSearch\zxing.dll'
