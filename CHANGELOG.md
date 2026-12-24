@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A snip of one line of text is read. Windows finds nothing in a picture less
+  than 40 pixels high or wide, so a snip drawn close around a line went to
+  Google Lens as a picture.
+- `Ctrl+Alt+T` takes a single short word as well, and says so when a snip holds
+  no text. Both ended without a word.
 - `-Image` works with a comma or a semicolon in the path when the picture goes to
   Google Lens. curl took what followed for one of its options and did not find
   the file.
