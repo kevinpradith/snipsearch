@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Google Lens as a picture.
 - `Ctrl+Alt+T` takes a single short word as well, and says so when a snip holds
   no text. Both ended without a word.
+- A snip made within a minute of a cancelled one is looked up once. The cancelled
+  search was still waiting for its picture and took the same one, so the result
+  opened twice.
 - `-Image` works with a comma or a semicolon in the path when the picture goes to
   Google Lens. curl took what followed for one of its options and did not find
   the file.

@@ -79,17 +79,27 @@ function Open-Result {
 }
 
 function Save-ScreenSnip {
-    <# Returns $false if the user cancelled. #>
+    <# Returns $false if the user cancelled, or went on to another search. #>
     param([Parameter(Mandatory)][string]$Destination)
 
-    try { [Windows.Forms.Clipboard]::Clear() } catch { Write-Verbose 'Clipboard was busy.' }
+    # Windows does not say when a snip is cancelled, so a search waits for its
+    # picture until the time is up. It gives way to a newer one, or both would
+    # take the next snip and look it up twice. The number of the newest lies in
+    # memory that all of them share for as long as one holds on to it.
+    $turn = Get-Random
+    $shared = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateOrOpen('SnipSearch', 4)
+    $newest = $shared.CreateViewAccessor()
+    $newest.Write(0, $turn)
+
+    try { Set-Clipboard $null } catch { Write-Verbose 'Clipboard was busy.' }
     Start-Process 'explorer.exe' 'ms-screenclip:'
 
     $image = $null
     $deadline = (Get-Date).AddSeconds(60)
     while (-not $image -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 250
-        try { $image = [Windows.Forms.Clipboard]::GetImage() } catch { Write-Verbose 'Clipboard was busy.' }
+        try { $image = Get-Clipboard -Format Image } catch { Write-Verbose 'Clipboard was busy.' }
+        if ($newest.ReadInt32(0) -ne $turn) { return $false }
     }
     if (-not $image) { return $false }
 
