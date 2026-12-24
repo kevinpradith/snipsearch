@@ -110,8 +110,9 @@ function Save-ScreenSnip {
 
 function Read-Barcode {
     <# Returns the payload of a QR code or barcode in the image, else $null.
-       Windows has no barcode API, so this needs the ZXing.NET assembly the
-       installer fetches; without it the step is skipped rather than failing. #>
+       What Windows has for barcodes reads from cameras and scanners, so this
+       needs the ZXing.NET assembly the installer fetches; without it the step
+       is skipped rather than failing. #>
     param([Parameter(Mandatory)][string]$Path)
 
     $assembly = Join-Path $env:LOCALAPPDATA 'SnipSearch\zxing.dll'
@@ -235,6 +236,7 @@ try {
 
     if ($Mode -ne 'lens') {
         $ocr = Read-ImageText -Path $snip
+        Write-Verbose ('Text covers {0:P1} of the snip.' -f $ocr.Coverage)
         # One short word is no reason to take a picture for text, unless text is
         # what was asked for.
         $wordy = ((($ocr.Text -split ' ').Count -ge 2 -and $ocr.Text.Length -ge 4) -or $ocr.Text.Length -ge 8)

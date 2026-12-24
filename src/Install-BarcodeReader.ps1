@@ -3,10 +3,11 @@
     Downloads the ZXing.NET assembly used to read QR codes and barcodes.
 
 .DESCRIPTION
-    Writes the assembly path to the pipeline. Windows ships no barcode API, so
-    this one library is the only thing SnipSearch cannot get from the machine
-    it runs on. It is fetched once, verified against a known hash, and kept
-    outside the repository under %LOCALAPPDATA%.
+    Writes the assembly path to the pipeline. What Windows has for barcodes
+    reads from cameras and scanners, so this one library is the only thing
+    SnipSearch cannot get from the machine it runs on. It is fetched once,
+    verified against a known hash, and kept outside the repository under
+    %LOCALAPPDATA%.
 
 .PARAMETER Force
     Download again even if the assembly is already in place.

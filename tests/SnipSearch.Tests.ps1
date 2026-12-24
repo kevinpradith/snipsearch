@@ -177,6 +177,11 @@ Describe 'Invoke-SnipSearch' {
         Should -Invoke curl.exe -Times 0 -Exactly
     }
 
+    It 'says with -Verbose how much of a snip is text' {
+        & $script:search -Image $script:text -Verbose 4>&1 | Out-String | Should -Match 'Text covers \d\d[.,]\d ?% of the snip'
+        & $script:search -Image $script:captioned -Verbose 4>&1 | Out-String | Should -Match 'Text covers \d[.,]\d ?% of the snip'
+    }
+
     It 'sends text to Lens when told to' {
         & $script:search -Image $script:text -Mode lens
         Should -Invoke curl.exe -Times 1 -Exactly
