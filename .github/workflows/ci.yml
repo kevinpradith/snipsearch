@@ -22,11 +22,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # Windows PowerShell's own Install-Module takes one to two minutes and has
+      # hung until the job was cut off. This puts the module where it looks too.
       - name: Install PSScriptAnalyzer
-        shell: powershell
+        shell: pwsh
         run: |
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          $modules = New-Item -ItemType Directory -Force "$HOME\Documents\WindowsPowerShell\Modules"
+          Save-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository -AuthenticodeCheck -Path $modules
 
       - name: Check that every script parses
         shell: powershell
@@ -46,6 +48,7 @@ jobs:
       - name: Run PSScriptAnalyzer
         shell: powershell
         run: |
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
           $results = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning, Error
           if ($results) {
               $results | Format-Table -AutoSize
@@ -67,12 +70,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Windows brings a Pester of its own, signed by somebody else.
       - name: Install Pester
-        shell: powershell
+        shell: pwsh
         run: |
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          $modules = New-Item -ItemType Directory -Force "$HOME\Documents\WindowsPowerShell\Modules"
+          Save-PSResource Pester -Version 6.3.0 -Repository PSGallery -TrustRepository -AuthenticodeCheck -Path $modules
 
       - name: Run the tests
         shell: powershell
