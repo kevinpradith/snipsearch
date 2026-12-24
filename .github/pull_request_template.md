@@ -12,4 +12,4 @@
 
 - [ ] `Invoke-ScriptAnalyzer -Path . -Recurse` reports nothing
 - [ ] Routed a QR code, a block of text, and a photo, and each went where it should
-- [ ] `Install-SnipSearch.ps1` still registers all three shortcuts
+- [ ] `Invoke-Pester -Path tests` passes

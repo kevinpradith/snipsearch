@@ -256,6 +256,76 @@ Describe 'Invoke-SnipSearch without a picture given' {
     }
 }
 
+Describe 'Install-SnipSearch' {
+    BeforeAll {
+        $script:install = Join-Path $PSScriptRoot '..\Install-SnipSearch.ps1'
+        $script:realFolders = $env:APPDATA, $env:LOCALAPPDATA
+
+        $script:shell = New-Object -ComObject WScript.Shell
+        function Get-Shortcut([string]$Name) { $script:shell.CreateShortcut((Join-Path $script:startMenu $Name)) }
+    }
+
+    BeforeEach {
+        $folder = (New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid()))).FullName
+        $env:APPDATA = $env:LOCALAPPDATA = $folder
+        $script:startMenu = Join-Path $folder 'Microsoft\Windows\Start Menu\Programs'
+        New-Item -ItemType Directory -Path $script:startMenu | Out-Null
+        Mock Invoke-WebRequest { throw 'no connection' }
+    }
+
+    AfterEach {
+        $env:APPDATA, $env:LOCALAPPDATA = $script:realFolders
+    }
+
+    It 'registers three keys, and says so when the barcode library cannot be fetched' {
+        $said = & $script:install -WarningVariable warned -WarningAction SilentlyContinue
+        $said | Should -Be @(
+            'CTRL+ALT+L  SnipSearch.lnk'
+            'CTRL+ALT+K  SnipSearch (image).lnk'
+            'CTRL+ALT+T  SnipSearch (text).lnk'
+        )
+        $warned | Should -Be 'QR and barcode reading will be skipped: no connection'
+
+        $launcher = (Resolve-Path (Join-Path $PSScriptRoot '..\src\SnipSearch.vbs')).Path
+        foreach ($expected in @('SnipSearch.lnk', 'L', ''), @('SnipSearch (image).lnk', 'K', ' lens'), @('SnipSearch (text).lnk', 'T', ' text')) {
+            $shortcut = Get-Shortcut $expected[0]
+            $shortcut.Hotkey | Should -Be "Alt+Ctrl+$($expected[1])"
+            $shortcut.TargetPath | Should -BeLike '*\wscript.exe'
+            $shortcut.Arguments | Should -Be ('"{0}"{1}' -f $launcher, $expected[2])
+        }
+    }
+
+    It 'puts a changed shortcut right when it runs again' {
+        & $script:install -WarningAction SilentlyContinue
+        $shortcut = Get-Shortcut 'SnipSearch.lnk'
+        $shortcut.Hotkey = 'Alt+Ctrl+J'
+        $shortcut.Arguments = '"C:\before\the\move\src\SnipSearch.vbs"'
+        $shortcut.Save()
+        & $script:install -WarningAction SilentlyContinue
+        (Get-Shortcut 'SnipSearch.lnk').Hotkey | Should -Be 'Alt+Ctrl+L'
+        (Get-Shortcut 'SnipSearch.lnk').Arguments | Should -Not -BeLike '*before*'
+    }
+
+    It 'removes its own shortcuts and nothing else' {
+        & $script:install -WarningAction SilentlyContinue
+        Set-Content -LiteralPath (Join-Path $script:startMenu 'Snipping Tool.lnk') -Value 'not ours'
+        & $script:install -Uninstall | Should -Be 'removed  SnipSearch.lnk', 'removed  SnipSearch (image).lnk', 'removed  SnipSearch (text).lnk'
+        (Get-ChildItem -LiteralPath $script:startMenu).Name | Should -Be 'Snipping Tool.lnk'
+        & $script:install -Uninstall | Should -BeNullOrEmpty
+    }
+
+    It 'changes nothing when only asked what it would do' {
+        & $script:install -WhatIf -WarningVariable warned | Should -BeNullOrEmpty
+        $warned | Should -BeNullOrEmpty
+        Get-ChildItem -LiteralPath $script:startMenu | Should -BeNullOrEmpty
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+
+        & $script:install -WarningAction SilentlyContinue
+        & $script:install -Uninstall -WhatIf | Should -BeNullOrEmpty
+        (Get-ChildItem -LiteralPath $script:startMenu).Count | Should -Be 3
+    }
+}
+
 Describe 'Install-BarcodeReader' {
     BeforeAll {
         $script:install = Join-Path $PSScriptRoot '..\src\Install-BarcodeReader.ps1'
